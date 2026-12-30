@@ -32,7 +32,7 @@ namespace DandyDino.Modulate.Bootstrap
         private static readonly Dictionary<string, string> RemainingDependencies = new Dictionary<string, string>
         {
             { "com.gustavopsantos.reflex", "https://github.com/gustavopsantos/reflex.git?path=/Assets/Reflex/#14.5.0" },
-            { "com.dandydino.elements",    "https://github.com/AlbertoVosgerau/DDElements.git#0.2.1" },
+            { "com.dandydino.elements",    "https://github.com/AlbertoVosgerau/DDElements.git#0.2.2" },
             { "com.cysharp.unitask",       "https://github.com/Cysharp/UniTask.git?path=src/UniTask/Assets/Plugins/UniTask#2.5.12" },
             { "com.cysharp.r3",            "https://github.com/Cysharp/R3.git?path=src/R3.Unity/Assets/R3.Unity#1.3.1" },
             { "com.dandydino.modulate",    "https://github.com/AlbertoVosgerau/Modulate.git#0.7.0" },
