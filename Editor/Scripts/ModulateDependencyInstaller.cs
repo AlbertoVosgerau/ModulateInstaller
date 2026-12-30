@@ -16,20 +16,26 @@ namespace DandyDino.Modulate.Bootstrap
         private const string LogPrefix = "[Modulate Installer]";
         
         private const string NuGetForUnityKey = "com.github-glitchenzo.nugetforunity";
-        private const string NuGetForUnityUrl = "https://github.com/GlitchEnzo/NuGetForUnity.git?path=/src/NuGetForUnity#v4.4.0";
+        private const string NuGetForUnityUrl = "https://github.com/GlitchEnzo/NuGetForUnity.git?path=/src/NuGetForUnity#v4.5.0";
         private const string SelfPackageName = "com.dandydino.modulateinstaller";
         private const string ModulatePackageName = "com.dandydino.modulate";
 
         private const string R3NuGetId      = "R3";
-        private const string R3NuGetVersion = "1.3.0";
+        private const string R3NuGetVersion = "1.3.1";
+        private const string R3_DLL_NAME = "R3.dll";
+
+        // NuGetForUnity picks no framework on Unity 7 and installs R3 without its dll. .NET 8's build runs on Unity 7's
+        // .NET 10 and needs no other NuGet packages.
+        private const string UNITY_7_TARGET_FRAMEWORK = "net8.0";
+        private const int FIRST_CORECLR_UNITY = 7000;
         
         private static readonly Dictionary<string, string> RemainingDependencies = new Dictionary<string, string>
         {
-            { "com.gustavopsantos.reflex", "https://github.com/gustavopsantos/reflex.git?path=/Assets/Reflex/#14.3.0" },
-            { "com.dandydino.elements",    "https://github.com/AlbertoVosgerau/DDElements.git#0.2.0" },
-            { "com.cysharp.unitask",       "https://github.com/Cysharp/UniTask.git?path=src/UniTask/Assets/Plugins/UniTask#2.5.10" },
-            { "com.cysharp.r3",            "https://github.com/Cysharp/R3.git?path=src/R3.Unity/Assets/R3.Unity#1.3.0" },
-            { "com.dandydino.modulate",    "https://github.com/AlbertoVosgerau/Modulate.git#0.6.0" },
+            { "com.gustavopsantos.reflex", "https://github.com/gustavopsantos/reflex.git?path=/Assets/Reflex/#14.5.0" },
+            { "com.dandydino.elements",    "https://github.com/AlbertoVosgerau/DDElements.git#0.2.1" },
+            { "com.cysharp.unitask",       "https://github.com/Cysharp/UniTask.git?path=src/UniTask/Assets/Plugins/UniTask#2.5.12" },
+            { "com.cysharp.r3",            "https://github.com/Cysharp/R3.git?path=src/R3.Unity/Assets/R3.Unity#1.3.1" },
+            { "com.dandydino.modulate",    "https://github.com/AlbertoVosgerau/Modulate.git#0.7.0" },
         };
         
         public static bool IsModulateInstalled()
@@ -55,7 +61,21 @@ namespace DandyDino.Modulate.Bootstrap
         public static bool IsR3NuGetInstalled()
         {
             string packagesConfig = Path.GetFullPath(Path.Combine(Application.dataPath, "packages.config"));
-            return File.Exists(packagesConfig) && File.ReadAllText(packagesConfig).Contains($"id=\"{R3NuGetId}\"");
+            bool isListed = File.Exists(packagesConfig) && File.ReadAllText(packagesConfig).Contains($"id=\"{R3NuGetId}\"");
+            return isListed && !IsR3DllMissing();
+        }
+
+        // R3's folder is there without its dll. No folder: NuGetForUnity may be set up to install somewhere else.
+        private static bool IsR3DllMissing()
+        {
+            string packagesFolder = Path.Combine(Application.dataPath, "Packages");
+            if (!Directory.Exists(packagesFolder))
+            {
+                return false;
+            }
+
+            string[] r3Folders = Directory.GetDirectories(packagesFolder, $"{R3NuGetId}.*");
+            return r3Folders.Length > 0 && !r3Folders.Any(folder => Directory.GetFiles(folder, R3_DLL_NAME, SearchOption.AllDirectories).Length > 0);
         }
 
         public static bool AreRemainingDependenciesInstalled()
@@ -117,7 +137,7 @@ namespace DandyDino.Modulate.Bootstrap
                 return;
             }
 
-            if (!TryInstallNuGetPackage(R3NuGetId, R3NuGetVersion))
+            if (!TryInstallNuGetPackage(R3NuGetId, R3NuGetVersion) || IsR3DllMissing())
             {
                 if (EditorUtility.DisplayDialog(
                         "Modulate – automatic install failed",
@@ -224,6 +244,22 @@ namespace DandyDino.Modulate.Bootstrap
 
         private static string GetManifestPath() => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Packages", "manifest.json"));
 
+        private static bool IsUnity7OrNewer()
+        {
+            return int.TryParse(Application.unityVersion.Split('.')[0], out int major) && major >= FIRST_CORECLR_UNITY;
+        }
+
+        // Lists the package in packages.config with the framework to use, before it's installed. Restores use it too.
+        private static void SetTargetFramework(Assembly nuGetForUnity, object identifier, string targetFramework)
+        {
+            identifier.GetType().GetProperty("IsManuallyInstalled").SetValue(identifier, true);
+            object packagesConfig = nuGetForUnity.GetType("NugetForUnity.InstalledPackagesManager").GetProperty("PackagesConfigFile").GetValue(null);
+            Type packagesConfigType = packagesConfig.GetType();
+            object entry = packagesConfigType.GetMethod("AddPackage").Invoke(packagesConfig, new[] { identifier });
+            entry.GetType().GetProperty("TargetFramework").SetValue(entry, targetFramework);
+            packagesConfigType.GetMethod("Save").Invoke(packagesConfig, null);
+        }
+
         private static bool TryInstallNuGetPackage(string packageId, string version)
         {
             try
@@ -245,6 +281,10 @@ namespace DandyDino.Modulate.Bootstrap
 
                 ConstructorInfo ctor = identifierType.GetConstructor(new[] { typeof(string), typeof(string) });
                 object identifier = ctor.Invoke(new object[] { packageId, version });
+                if (IsUnity7OrNewer())
+                {
+                    SetTargetFramework(asm, identifier, UNITY_7_TARGET_FRAMEWORK);
+                }
 
                 MethodInfo installMethod = installerType
                     .GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)

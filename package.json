@@ -1,6 +1,6 @@
 {
   "name": "com.dandydino.modulateinstaller",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "displayName": "Modulate! Installer",
   "description": "Installer for Modulate!. This package will setup all the dependencies and import the actual package automatically in a few easy steps.",
   "unity": "6000.4",
@@ -10,7 +10,7 @@
   "license": "WTFPL",
   "licenseUrl": "https://github.com/AlbertoVosgerau/Modulate/blob/main/LICENSE.md",
   "dependencies": {
-    "com.unity.nuget.newtonsoft-json": "3.2.1"
+    "com.unity.nuget.newtonsoft-json": "3.2.2"
   },
   "keywords": ["unity", "modules", "architecture"],
   "author": {
