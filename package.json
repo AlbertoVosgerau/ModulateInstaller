@@ -1,6 +1,6 @@
 {
   "name": "com.dandydino.modulateinstaller",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "displayName": "Modulate! Installer",
   "description": "Installer for Modulate!. This package will setup all the dependencies and import the actual package automatically in a few easy steps.",
   "unity": "6000.4",
